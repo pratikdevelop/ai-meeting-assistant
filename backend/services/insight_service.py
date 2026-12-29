@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +25,7 @@ load_dotenv(PROJECT_ROOT / ".env")
 
 MAX_CHUNK_CHARS = 18_000
 MAX_COMPLETION_TOKENS = 2_500
+logger = logging.getLogger(__name__)
 
 
 class EmptyTranscriptError(Exception):
@@ -264,7 +266,8 @@ def generate_meeting_insights(
     except (MeetingNotFoundError, EmptyTranscriptError, InsightGenerationError):
         raise
     except Exception as exc:
-        # Do not log or return the transcript or API key in error messages.
+        # Log the exception without logging transcript text or credentials.
+        logger.exception("Meeting insight generation failed")
         raise InsightGenerationError(
             "Meeting insight generation failed. Check the backend logs and "
             "Groq configuration."

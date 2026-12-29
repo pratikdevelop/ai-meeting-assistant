@@ -120,6 +120,7 @@ def save_transcript(
 
     inserted = []
     skipped = 0
+    seen_ids: dict[str, tuple[str, str]] = {}
 
     try:
         for message in messages:
@@ -128,6 +129,19 @@ def save_transcript(
                 continue
 
             transcript_id = str(message.id or uuid4())
+            incoming = (message.role, clean_text)
+
+            # Also deduplicate repeated IDs inside this same request batch.
+            if transcript_id in seen_ids:
+                if seen_ids[transcript_id] == incoming:
+                    skipped += 1
+                    continue
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="A transcript message ID was reused with different content.",
+                )
+
+            seen_ids[transcript_id] = incoming
             existing = db.get(Transcript, transcript_id)
 
             if existing is not None:
