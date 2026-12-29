@@ -258,14 +258,18 @@ ai-meeting-assistant/
 ├── backend/
 │   ├── api/
 │   │   ├── meetings.py
-│   │   └── insights.py                 # Planned
+│   │   └── insights.py
+│   │
+│   ├── schemas/
+│   │   └── insights.py
+│   │
+│   ├── services/
+│   │   ├── transcript_service.py
+│   │   └── insight_service.py
 │   │
 │   ├── db/
 │   │   ├── database.py
 │   │   └── models.py
-│   │
-│   ├── services/
-│   │   └── meeting_analyzer.py         # Planned
 │   │
 │   └── app.py
 │
@@ -299,6 +303,18 @@ ai-meeting-assistant/
 ├── .gitignore
 └── README.md
 ```
+
+---
+
+## Automated Tests
+
+Run the backend unit tests from the repository root:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+These tests cover insight persistence (including update-in-place behavior) and chronological transcript preparation. They do not call Groq or require a live Supabase connection.
 
 ---
 
