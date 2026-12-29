@@ -1,24 +1,24 @@
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from backend.api.meetings import router as meetings_router
-from dotenv import load_dotenv
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.api.insights import router as insights_router
+from backend.api.meetings import router as meetings_router
 from backend.db.database import engine, init_db
+
+
 load_dotenv()
 
 app = FastAPI(
     title="AI Meeting Assistant API",
-    version="0.1.0",
+    version="0.2.0",
 )
-
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:4200",
-    ],
+    allow_origins=["http://localhost:4200"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -47,7 +47,7 @@ def database_health():
         return {
             "status": "ok",
             "database": "connected",
-            "type": "postgresql",
+            "type": engine.dialect.name,
         }
 
     except SQLAlchemyError:
@@ -55,7 +55,7 @@ def database_health():
             status_code=503,
             detail="Database connection failed",
         )
-app.include_router(
-    meetings_router,
-)
 
+
+app.include_router(meetings_router)
+app.include_router(insights_router)
