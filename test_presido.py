@@ -1,45 +1,66 @@
+import os
+
 from presidio_analyzer import AnalyzerEngine
 from presidio_anonymizer import AnonymizerEngine, DeanonymizerEngine
 from presidio_anonymizer.entities import OperatorConfig
 
-# 1. Initialize all three core engines
-analyzer = AnalyzerEngine()
-anonymizer = AnonymizerEngine()
-deanonymizer = DeanonymizerEngine()
 
-# Secrets for encryption (Must be exactly 16, 24, or 32 characters long)
-SECRET_CRYPTO_KEY = "1234567890123456" 
+def main() -> None:
+    # Use a locally configured test key. Never commit encryption keys.
+    crypto_key = os.getenv("PRESIDIO_CRYPTO_KEY")
+    if not crypto_key:
+        raise RuntimeError(
+            "Set PRESIDIO_CRYPTO_KEY in your local .env before running this demo."
+        )
 
-text_to_scrub = "Hello, my name is John Doe and my phone number is 212-555-0199."
-print(f"--- 1. Original Transcript ---\n{text_to_scrub}\n")
+    if len(crypto_key.encode("utf-8")) not in (16, 24, 32):
+        raise ValueError(
+            "PRESIDIO_CRYPTO_KEY must be 16, 24, or 32 bytes long."
+        )
 
-# 2. Analyze the text for specific PII
-analysis_results = analyzer.analyze(
-    text=text_to_scrub, 
-    language="en",
-    entities=["PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS"]
-)
+    analyzer = AnalyzerEngine()
+    anonymizer = AnonymizerEngine()
+    deanonymizer = DeanonymizerEngine()
 
-# 3. ANONYMIZE: Encrypt the PII tokens so they are hidden but reversible
-anonymized_result = anonymizer.anonymize(
-    text=text_to_scrub, 
-    analyzer_results=analysis_results,
-    operators={"DEFAULT": OperatorConfig("encrypt", {"key": SECRET_CRYPTO_KEY})}
-)
+    text_to_scrub = (
+        "Hello, my name is John Doe and my phone number is 212-555-0199."
+    )
+    print(f"Original transcript:\n{text_to_scrub}\n")
 
-print(f"--- 2. Safe Text (Send this to the LLM) ---\n{anonymized_result.text}\n")
+    analysis_results = analyzer.analyze(
+        text=text_to_scrub,
+        language="en",
+        entities=["PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS"],
+    )
 
-# -------------------------------------------------------------------------
-# SIMULATION: Imagine sending the safe text to an LLM, and it replies back:
-# "The user named [Encrypted...] wants a callback at [Encrypted...]."
-# -------------------------------------------------------------------------
-llm_response = f"Acknowledged. The user {anonymized_result.text}" 
+    anonymized_result = anonymizer.anonymize(
+        text=text_to_scrub,
+        analyzer_results=analysis_results,
+        operators={
+            "DEFAULT": OperatorConfig(
+                "encrypt",
+                {"key": crypto_key},
+            )
+        },
+    )
+    print(f"Text for the LLM:\n{anonymized_result.text}\n")
 
-# 4. DEANONYMIZE: Decrypt the text back to its original form using the saved items mapping
-restored_result = deanonymizer.deanonymize(
-    text=llm_response,
-    anonymizer_results=anonymized_result.items,
-    operators={"DEFAULT": OperatorConfig("decrypt", {"key": SECRET_CRYPTO_KEY})}
-)
+    # Demonstration only: replace this line with a real LLM response
+    # when integrating anonymization into the application pipeline.
+    llm_response = f"Acknowledged. The user {anonymized_result.text}"
 
-print(f"--- 3. Restored Final Output (For Internal Display) ---\n{restored_result.text}")
+    restored_result = deanonymizer.deanonymize(
+        text=llm_response,
+        anonymizer_results=anonymized_result.items,
+        operators={
+            "DEFAULT": OperatorConfig(
+                "decrypt",
+                {"key": crypto_key},
+            )
+        },
+    )
+    print(f"Restored display text:\n{restored_result.text}")
+
+
+if __name__ == "__main__":
+    main()

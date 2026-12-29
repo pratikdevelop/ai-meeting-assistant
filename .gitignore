@@ -1,16 +1,37 @@
-# Conda Environment
-env/
-
 # Python
 __pycache__/
 *.py[cod]
 *.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Environment Variables
+# Virtual environments
+env/
+.venv/
+venv/
+
+# Environment files (keep the safe template)
 .env
+.env.*
+!.env.example
 
-# VS Code
+# Local databases and recordings
+*.db
+*.sqlite
+*.sqlite3
+*.wav
+
+# IDE and operating-system files
+.idea/
 .vscode/
-
-# macOS
 .DS_Store
+
+# Angular / Node
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Logs
+*.log

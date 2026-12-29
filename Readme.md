@@ -98,7 +98,7 @@ The project combines cloud-based AI services with local speech synthesis to crea
 - Preserve conversation timestamps.
 - Display conversation history.
 
-### 5. Meeting Intelligence — Planned
+### 5. Meeting Intelligence
 
 - Automatic meeting summaries.
 - Key discussion points.
@@ -231,7 +231,7 @@ The application follows a modular architecture that separates frontend interacti
 9. Pipecat streams audio frames back to the browser.
 10. The conversation transcript is saved through FastAPI.
 
-### Meeting Intelligence Processing — Planned
+### Meeting Intelligence Processing
 
 After a meeting ends:
 
@@ -319,7 +319,7 @@ Install the following before running the project:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/ai-meeting-assistant.git
+git clone https://github.com/pratikdevelop/ai-meeting-assistant.git
 
 cd ai-meeting-assistant
 ```
@@ -497,41 +497,30 @@ Implemented:
 
 ## Phase 2: Meeting Intelligence and AI Insights
 
-<sub>STATUS: NEXT PHASE</sub>
+<sub>STATUS: IMPLEMENTED IN CODE — LOCAL VALIDATION REQUIRED</sub>
 
-**Objective:** Transform conversation transcripts into meaningful meeting information.
+**Objective:** Transform saved meeting transcripts into an organized, evidence-based meeting report.
 
-Planned features:
+Implemented in the current codebase:
 
-### Automatic Meeting Summary
+- Chronological transcript retrieval and preparation.
+- Long-transcript chunking and report consolidation.
+- Groq structured JSON generation using `openai/gpt-oss-120b` by default.
+- Pydantic validation for summaries, key points, action items, and decisions.
+- Nullable assignees and deadlines to avoid inventing missing details.
+- Create-or-update persistence in the existing `MeetingInsight` model.
+- `GET /api/meetings/{meeting_id}/insights` to retrieve a saved report.
+- `POST /api/meetings/{meeting_id}/insights/generate` to generate or regenerate a report.
+- Angular meeting-details report display and manual retry.
+- Automatic generation attempt after a meeting is ended.
 
-Generate a concise summary of the complete meeting.
+The AI is instructed to use only evidence in the transcript. It must not invent task owners, deadlines, or decisions.
 
-### Key Discussion Points
+**Validation still required:** Run the backend tests, verify the Supabase schema, generate a report from a real completed meeting, and confirm the Angular report view.
 
-Extract important topics, questions, and observations.
+**Expected outcome:** Every completed meeting can have a structured report containing its summary, discussion points, action items, and decisions.
 
-### Action Item Extraction
-
-Identify tasks, assigned participants, and deadlines when explicitly mentioned.
-
-### Decision Tracking
-
-Extract decisions, agreements, and important conclusions.
-
-### Structured AI Output
-
-Use validated structured JSON responses rather than saving unstructured model output.
-
-### Database Persistence
-
-Store generated insights in the existing `MeetingInsight` model.
-
-### Frontend Integration
-
-Display summaries, discussion points, action items, and decisions on the meeting details page.
-
-**Expected outcome:** Every completed meeting can have an automatically generated, organized meeting report.
+---
 
 ## Phase 3: Advanced Meeting Management
 
