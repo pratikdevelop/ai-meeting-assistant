@@ -42,13 +42,50 @@ class MeetingInsightsResponse(BaseModel):
     updated_at: datetime
 
 
+def _normalize_action_items(value: Any) -> list[dict[str, str | None]]:
+    """Normalize both current structured items and legacy string entries."""
+    normalized: list[dict[str, str | None]] = []
+
+    for item in value or []:
+        if isinstance(item, str):
+            task = item.strip()
+            assignee = None
+            deadline = None
+        elif isinstance(item, dict):
+            task_value = item.get("task")
+            task = task_value.strip() if isinstance(task_value, str) else ""
+            assignee_value = item.get("assignee")
+            deadline_value = item.get("deadline")
+            assignee = (
+                assignee_value.strip()
+                if isinstance(assignee_value, str) and assignee_value.strip()
+                else None
+            )
+            deadline = (
+                deadline_value.strip()
+                if isinstance(deadline_value, str) and deadline_value.strip()
+                else None
+            )
+        else:
+            continue
+
+        if task:
+            normalized.append({
+                "task": task,
+                "assignee": assignee,
+                "deadline": deadline,
+            })
+
+    return normalized
+
+
 def _to_response(insight: MeetingInsight) -> dict[str, Any]:
     return {
         "id": insight.id,
         "meeting_id": insight.meeting_id,
         "summary": insight.summary or "",
         "key_points": insight.key_points or [],
-        "action_items": insight.action_items or [],
+        "action_items": _normalize_action_items(insight.action_items),
         "decisions": insight.decisions or [],
         "created_at": insight.created_at,
         "updated_at": insight.updated_at,

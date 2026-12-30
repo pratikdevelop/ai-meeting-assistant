@@ -7,7 +7,11 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.db.models import Base, Meeting, MeetingInsight, Transcript
 from fastapi import HTTPException
-from backend.api.insights import generate_insights
+from backend.api.insights import (
+    MeetingInsightsResponse,
+    _to_response,
+    generate_insights,
+)
 from backend.api.meetings import TranscriptMessageInput, save_transcript, get_transcript
 from backend.schemas.insights import MeetingInsights
 from backend.services.insight_service import save_meeting_insights
@@ -219,6 +223,40 @@ class MeetingInsightTests(unittest.TestCase):
         self.assertEqual(
             rows[0]["timestamp"],
             datetime(2026, 12, 30, 8, 15, 0),
+        )
+
+    def test_legacy_string_action_items_are_normalized_for_api_response(self):
+        now = datetime.utcnow()
+        insight = MeetingInsight(
+            id=str(uuid4()),
+            meeting_id=self.meeting_id,
+            summary="Legacy report",
+            key_points=["One point"],
+            action_items=[
+                "Send the meeting notes",
+                {
+                    "task": "Review the proposal",
+                    "assignee": "Alex",
+                    "deadline": "Friday",
+                },
+            ],
+            decisions=[],
+            created_at=now,
+            updated_at=now,
+        )
+
+        response = _to_response(insight)
+        validated = MeetingInsightsResponse.model_validate(response)
+
+        self.assertEqual(len(validated.action_items), 2)
+        self.assertEqual(
+            validated.action_items[0].task,
+            "Send the meeting notes",
+        )
+        self.assertIsNone(validated.action_items[0].assignee)
+        self.assertEqual(
+            validated.action_items[1].assignee,
+            "Alex",
         )
 
     def test_insight_generation_is_rejected_for_active_meetings(self):
