@@ -48,9 +48,8 @@ export class Session {
       ...meetings.filter((item) => item.id !== completed.id),
     ]);
 
-    // Ending a meeting must not fail just because the AI provider is
-    // temporarily unavailable. The meeting remains completed and the
-    // meeting-details page lets the user retry report generation.
+    // Report generation is deliberately separate from meeting completion.
+    // A provider outage must not roll back an already-completed meeting.
     try {
       await this.api.generateMeetingInsights(meeting.id);
       console.log('Meeting insights generated:', meeting.id);
@@ -74,6 +73,13 @@ export class Session {
       return;
     }
 
-    await this.api.saveTranscript(meeting.id, messages);
+    await this.saveTranscriptForMeeting(meeting.id, messages);
+  }
+
+  async saveTranscriptForMeeting(
+    meetingId: string,
+    messages: TranscriptInput[],
+  ): Promise<void> {
+    await this.api.saveTranscript(meetingId, messages);
   }
 }

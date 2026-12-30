@@ -142,7 +142,32 @@ class MeetingInsightTests(unittest.TestCase):
         self.assertEqual(saved[0]["text"], "Hello from the meeting")
         self.assertEqual(saved[0]["timestamp"], original_timestamp)
 
-    def test_transcript_id_reuse_with_different_content_returns_conflict(self):
+    def test_transcript_partial_correction_updates_same_row(self):
+        message_id = uuid4()
+        original_timestamp = datetime(2026, 12, 30, 8, 15, 0)
+        first = TranscriptMessageInput(
+            id=message_id,
+            role="user",
+            text="The first transcription",
+            timestamp=original_timestamp,
+        )
+        save_transcript(self.meeting_id, [first], self.db)
+
+        corrected = TranscriptMessageInput(
+            id=message_id,
+            role="user",
+            text="The corrected transcription",
+            timestamp=datetime(2026, 12, 30, 8, 16, 0),
+        )
+        result = save_transcript(self.meeting_id, [corrected], self.db)
+
+        self.assertEqual(result["updated"], 1)
+        rows = get_transcript(self.meeting_id, self.db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["text"], "The corrected transcription")
+        self.assertEqual(rows[0]["timestamp"], original_timestamp)
+
+    def test_transcript_message_id_cannot_change_speaker(self):
         message_id = uuid4()
         first = TranscriptMessageInput(
             id=message_id,
@@ -151,16 +176,50 @@ class MeetingInsightTests(unittest.TestCase):
         )
         save_transcript(self.meeting_id, [first], self.db)
 
-        changed = TranscriptMessageInput(
+        changed_speaker = TranscriptMessageInput(
             id=message_id,
-            role="user",
-            text="Changed text",
+            role="assistant",
+            text="Assistant text",
         )
 
         with self.assertRaises(HTTPException) as context:
-            save_transcript(self.meeting_id, [changed], self.db)
+            save_transcript(self.meeting_id, [changed_speaker], self.db)
 
         self.assertEqual(context.exception.status_code, 409)
+
+    def test_multiple_versions_of_one_message_in_a_batch_keep_latest_text(self):
+        message_id = uuid4()
+        first = TranscriptMessageInput(
+            id=message_id,
+            role="user",
+            text="Partial recognition",
+            timestamp=datetime(2026, 12, 30, 8, 15, 0),
+        )
+        corrected = TranscriptMessageInput(
+            id=message_id,
+            role="user",
+            text="Final recognition",
+            timestamp=datetime(2026, 12, 30, 8, 16, 0),
+        )
+
+        result = save_transcript(
+            self.meeting_id,
+            [first, corrected],
+            self.db,
+        )
+
+        self.assertEqual(result["inserted"], 1)
+        self.assertEqual(result["updated"], 0)
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["transcript"][0]["text"], "Final recognition")
+
+        rows = get_transcript(self.meeting_id, self.db)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["text"], "Final recognition")
+        self.assertEqual(
+            rows[0]["timestamp"],
+            datetime(2026, 12, 30, 8, 15, 0),
+        )
 
     def test_insight_generation_is_rejected_for_active_meetings(self):
         active_id = str(uuid4())

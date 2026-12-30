@@ -87,7 +87,9 @@ The project combines cloud-based AI services with local speech synthesis to crea
 
 - Create meetings.
 - Store meeting metadata.
-- Save conversation transcripts.
+- Save conversation transcripts with stable message IDs and original timestamps.
+- Autosave completed utterances during an active meeting and flush the full transcript when ending.
+- Safely update corrected speech-recognition text without inserting duplicate rows.
 - Track meeting status.
 - View previous meetings.
 
@@ -520,6 +522,7 @@ Implemented:
 Implemented in the current codebase:
 
 - Chronological transcript retrieval and preparation.
+- Incremental transcript autosave with stable IDs and retry-safe upserts.
 - Long-transcript chunking and report consolidation.
 - Groq structured JSON generation using `openai/gpt-oss-120b` by default.
 - Pydantic validation for summaries, key points, action items, and decisions.

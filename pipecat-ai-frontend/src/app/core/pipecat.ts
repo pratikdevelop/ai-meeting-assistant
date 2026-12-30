@@ -280,6 +280,7 @@ export class Pipecat {
 
   clearMessages(): void {
     this.lastAssistantOutput = null;
+    this.seenAssistantSegments.clear();
 
     this.messages.set([]);
   }

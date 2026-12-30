@@ -147,7 +147,22 @@
       <div class="shrink-0 space-y-3.5 mt-4 z-10">
 
         <!-- primary action: start / connecting -->
-        @if (!isConnected() && pipecat.connectionState() !== 'connecting') {
+        @if (session.currentMeeting() && !isConnected() && pipecat.connectionState() !== 'connecting') {
+          <button
+            type="button"
+            (click)="endConversation()"
+            [disabled]="isEnding()"
+            class="w-full rounded-2xl bg-red-500/90 px-5 py-4 font-semibold text-white transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            @if (isEnding()) {
+              <i class="fas fa-spinner fa-spin text-sm"></i>
+              <span>Saving meeting...</span>
+            } @else {
+              <i class="fas fa-rotate-right text-sm"></i>
+              <span>Retry End Meeting</span>
+            }
+          </button>
+        } @else if (!session.currentMeeting() && !isConnected() && pipecat.connectionState() !== 'connecting') {
           <button
             type="button"
             (click)="startConversation()"
@@ -190,16 +205,22 @@
               class="rounded-2xl border border-white/10 bg-white/5 px-3 py-3.5 font-medium text-slate-200 transition hover:bg-white/10 flex items-center justify-center gap-1.5 col-span-1"
             >
               <i class="fas fa-eraser text-sm text-slate-400"></i>
-              <span class="text-xs hidden sm:inline">Clear</span>
+              <span class="text-xs hidden sm:inline">Clear view</span>
             </button>
 
             <button
               type="button"
               (click)="endConversation()"
-              class="rounded-2xl bg-red-500/90 px-3 py-3.5 font-medium text-white transition hover:bg-red-400 flex items-center justify-center gap-1.5 shadow-red-900/20 col-span-1"
+              [disabled]="isEnding()"
+              class="rounded-2xl bg-red-500/90 px-3 py-3.5 font-medium text-white transition hover:bg-red-400 flex items-center justify-center gap-1.5 shadow-red-900/20 col-span-1 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <i class="fas fa-stop text-sm"></i>
-              <span class="text-xs hidden sm:inline">End</span>
+              @if (isEnding()) {
+                <i class="fas fa-spinner fa-spin text-sm"></i>
+                <span class="text-xs hidden sm:inline">Saving</span>
+              } @else {
+                <i class="fas fa-stop text-sm"></i>
+                <span class="text-xs hidden sm:inline">End</span>
+              }
             </button>
           </div>
         }
@@ -226,7 +247,23 @@
                 [class.bg-slate-500]="!isConnected()"
                 [class.animate-pulse]="isConnected()"></span>
         </div>
-        <span class="text-xs text-slate-500 font-mono">{{ currentTime() }}</span>
+        <div class="flex items-center gap-3">
+          @if (session.currentMeeting()) {
+            @if (transcriptSaveStatus() === 'saving') {
+              <span class="text-xs text-amber-300">Saving transcript...</span>
+            } @else if (transcriptSaveStatus() === 'saved') {
+              <span class="text-xs text-emerald-300">Transcript saved</span>
+            } @else if (transcriptSaveStatus() === 'error') {
+              <span
+                class="text-xs text-amber-300"
+                [title]="transcriptSaveError() ?? 'Transcript save failed'"
+              >Save needs retry</span>
+            } @else {
+              <span class="text-xs text-slate-500">Auto-save enabled</span>
+            }
+          }
+          <span class="text-xs text-slate-500 font-mono">{{ currentTime() }}</span>
+        </div>
       </div>
 
       <!-- transcript body – ONLY THIS AREA SCROLLS -->

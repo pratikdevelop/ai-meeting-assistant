@@ -119,8 +119,10 @@ def save_transcript(
         )
 
     inserted = []
+    updated = 0
     skipped = 0
     seen_ids: dict[str, tuple[str, str]] = {}
+    pending_by_id: dict[str, Transcript] = {}
 
     try:
         for message in messages:
@@ -131,36 +133,55 @@ def save_transcript(
             transcript_id = str(message.id or uuid4())
             incoming = (message.role, clean_text)
 
-            # Also deduplicate repeated IDs inside this same request batch.
-            if transcript_id in seen_ids:
-                if seen_ids[transcript_id] == incoming:
+            previous = seen_ids.get(transcript_id)
+            if previous is not None:
+                if previous[0] != message.role:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="A transcript message ID cannot change its speaker.",
+                    )
+                if previous[1] == clean_text:
                     skipped += 1
                     continue
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="A transcript message ID was reused with different content.",
-                )
+                seen_ids[transcript_id] = incoming
 
-            seen_ids[transcript_id] = incoming
+                # A repeated ID in this same batch may represent a later
+                # correction to an earlier speech-recognition result.
+                pending = pending_by_id.get(transcript_id)
+                if pending is not None:
+                    pending.text = clean_text
+                    for saved_message in inserted:
+                        if saved_message["id"] == transcript_id:
+                            saved_message["text"] = clean_text
+                            break
+                    continue
+            else:
+                seen_ids[transcript_id] = incoming
+
             existing = db.get(Transcript, transcript_id)
 
             if existing is not None:
-                same_record = (
-                    existing.meeting_id == meeting_id
-                    and existing.speaker == message.role
-                    and existing.text == clean_text
-                )
-                if same_record:
+                if (
+                    existing.meeting_id != meeting_id
+                    or existing.speaker != message.role
+                ):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=(
+                            "A transcript message ID cannot be reused "
+                            "for another meeting or speaker."
+                        ),
+                    )
+
+                if existing.text == clean_text:
                     skipped += 1
                     continue
 
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=(
-                        "A transcript message with this ID already "
-                        "exists with different content."
-                    ),
-                )
+                # Partial speech recognition can be corrected later.
+                # Update the stable message row but preserve its first timestamp.
+                existing.text = clean_text
+                updated += 1
+                continue
 
             transcript = Transcript(
                 id=transcript_id,
@@ -172,6 +193,7 @@ def save_transcript(
                 ),
             )
             db.add(transcript)
+            pending_by_id[transcript_id] = transcript
             inserted.append({
                 "id": transcript_id,
                 "speaker": message.role,
@@ -187,8 +209,9 @@ def save_transcript(
     return {
         "meetingId": meeting_id,
         "inserted": len(inserted),
+        "updated": updated,
         "skipped": skipped,
-        "count": len(inserted),
+        "count": len(inserted) + updated,
         "transcript": inserted,
     }
 
