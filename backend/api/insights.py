@@ -92,6 +92,19 @@ def generate_insights(
     meeting_id: str,
     db: Session = Depends(get_db),
 ):
+    meeting = db.get(Meeting, meeting_id)
+    if meeting is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Meeting not found.",
+        )
+
+    if meeting.status != "completed":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Meeting insights can only be generated after the meeting is completed.",
+        )
+
     try:
         insight = generate_and_save_meeting_insights(
             db=db,

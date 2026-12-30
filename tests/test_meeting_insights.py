@@ -6,6 +6,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from backend.db.models import Base, Meeting, MeetingInsight, Transcript
+from fastapi import HTTPException
+from backend.api.insights import generate_insights
+from backend.api.meetings import TranscriptMessageInput, save_transcript, get_transcript
 from backend.schemas.insights import MeetingInsights
 from backend.services.insight_service import save_meeting_insights
 from backend.services.transcript_service import prepare_meeting_transcript
@@ -106,6 +109,80 @@ class MeetingInsightTests(unittest.TestCase):
             [message["text"] for message in prepared["messages"]],
             ["First message", "Second message"],
         )
+
+
+    def test_transcript_save_is_idempotent_and_preserves_timestamp(self):
+        message_id = uuid4()
+        original_timestamp = datetime(2026, 12, 30, 8, 15, 0)
+        message = TranscriptMessageInput(
+            id=message_id,
+            role="user",
+            text="Hello from the meeting",
+            timestamp=original_timestamp,
+        )
+
+        first = save_transcript(
+            self.meeting_id,
+            [message, message],
+            self.db,
+        )
+        self.assertEqual(first["inserted"], 1)
+        self.assertEqual(first["skipped"], 1)
+
+        retry = save_transcript(
+            self.meeting_id,
+            [message],
+            self.db,
+        )
+        self.assertEqual(retry["inserted"], 0)
+        self.assertEqual(retry["skipped"], 1)
+
+        saved = get_transcript(self.meeting_id, self.db)
+        self.assertEqual(len(saved), 1)
+        self.assertEqual(saved[0]["text"], "Hello from the meeting")
+        self.assertEqual(saved[0]["timestamp"], original_timestamp)
+
+    def test_transcript_id_reuse_with_different_content_returns_conflict(self):
+        message_id = uuid4()
+        first = TranscriptMessageInput(
+            id=message_id,
+            role="user",
+            text="Original text",
+        )
+        save_transcript(self.meeting_id, [first], self.db)
+
+        changed = TranscriptMessageInput(
+            id=message_id,
+            role="user",
+            text="Changed text",
+        )
+
+        with self.assertRaises(HTTPException) as context:
+            save_transcript(self.meeting_id, [changed], self.db)
+
+        self.assertEqual(context.exception.status_code, 409)
+
+    def test_insight_generation_is_rejected_for_active_meetings(self):
+        active_id = str(uuid4())
+        self.db.add(
+            Meeting(
+                id=active_id,
+                title="Still active",
+                status="active",
+            )
+        )
+        self.db.commit()
+
+        with self.assertRaises(HTTPException) as context:
+            generate_insights(active_id, self.db)
+
+        self.assertEqual(context.exception.status_code, 409)
+
+    def test_transcript_for_unknown_meeting_returns_404(self):
+        with self.assertRaises(HTTPException) as context:
+            get_transcript(str(uuid4()), self.db)
+
+        self.assertEqual(context.exception.status_code, 404)
 
 
 if __name__ == "__main__":
