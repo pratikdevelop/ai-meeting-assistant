@@ -1,0 +1,8 @@
+# Minimal dependencies for backend unit tests.
+# Keep this file separate from requirements.txt so CI does not install
+# the full real-time audio, ML, and GPU dependency stack.
+fastapi==0.141.1
+groq==1.5.0
+pydantic==2.13.4
+python-dotenv==1.2.2
+SQLAlchemy==2.0.52
